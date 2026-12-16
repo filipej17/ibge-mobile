@@ -9,7 +9,7 @@
     "ios": {
       "supportsTablet": true,
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Sua localização é usada somente quando você salva um município no histórico."
+        "NSLocationWhenInUseUsageDescription": "Sua localização é acompanhada em primeiro plano enquanto o rastreamento estiver ativado."
       }
     },
     "android": {
@@ -29,7 +29,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Sua localização é usada somente quando você salva um município no histórico."
+          "locationWhenInUsePermission": "Sua localização é acompanhada em primeiro plano enquanto o rastreamento estiver ativado."
         }
       ]
     ]

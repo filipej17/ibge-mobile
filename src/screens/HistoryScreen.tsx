@@ -44,10 +44,9 @@ export function HistoryScreen({ navigation }: Props) {
         <Pressable accessibilityRole="button" onPress={() => navigation.goBack()}>
           <Text style={styles.back}>‹  Voltar</Text>
         </Pressable>
-        <Text style={styles.eyebrow}>SEUS REGISTROS</Text>
         <Text style={styles.title}>Histórico de locais</Text>
         <Text style={styles.subtitle}>
-          Municípios do IBGE associados às localizações salvas neste dispositivo.
+          Municípios e localizações salvos.
         </Text>
 
         {loading ? (
@@ -68,7 +67,7 @@ export function HistoryScreen({ navigation }: Props) {
               <View style={styles.emptyCard}>
                 <Text style={styles.emptyTitle}>Ainda sem registros</Text>
                 <Text style={styles.emptyText}>
-                  Escolha um município e salve sua localização para começar o histórico.
+                  Inicie o rastreamento para identificar e salvar seu município.
                 </Text>
               </View>
             }
@@ -79,9 +78,6 @@ export function HistoryScreen({ navigation }: Props) {
                   <Text style={styles.uf}>{item.stateUf}</Text>
                 </View>
                 <Text style={styles.code}>Código IBGE {item.municipalityId}</Text>
-                <Text style={styles.coordinates}>
-                  {item.latitude.toFixed(5)}, {item.longitude.toFixed(5)}
-                </Text>
                 <Text style={styles.date}>
                   {new Date(item.createdAt).toLocaleString('pt-BR')}
                 </Text>
@@ -103,33 +99,25 @@ const styles = StyleSheet.create({
   },
   container: {
     flex: 1,
-    paddingHorizontal: 20,
-    paddingTop: 16,
+    padding: 20,
   },
   back: {
     color: '#145B45',
     fontSize: 15,
     fontWeight: '700',
-    marginBottom: 24,
-  },
-  eyebrow: {
-    color: '#5E7669',
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1.3,
+    marginBottom: 16,
   },
   title: {
     color: '#173C30',
-    fontSize: 27,
+    fontSize: 26,
     fontWeight: '800',
-    marginTop: 4,
   },
   subtitle: {
     color: '#65796D',
     fontSize: 13,
     lineHeight: 19,
-    marginBottom: 22,
-    marginTop: 8,
+    marginBottom: 16,
+    marginTop: 6,
   },
   loader: {
     marginTop: 32,
@@ -140,10 +128,10 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: '#FFFFFF',
     borderColor: '#E4EAE4',
-    borderRadius: 15,
+    borderRadius: 12,
     borderWidth: 1,
-    marginBottom: 10,
-    padding: 16,
+    marginBottom: 8,
+    padding: 14,
   },
   cardHeading: {
     alignItems: 'center',
@@ -152,7 +140,7 @@ const styles = StyleSheet.create({
   },
   municipality: {
     color: '#203D30',
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
   },
   uf: {
@@ -170,12 +158,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 7,
   },
-  coordinates: {
-    color: '#315244',
-    fontSize: 13,
-    fontVariant: ['tabular-nums'],
-    marginTop: 12,
-  },
   date: {
     color: '#86948B',
     fontSize: 11,
@@ -185,10 +167,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
     borderColor: '#E4EAE4',
-    borderRadius: 15,
+    borderRadius: 12,
     borderWidth: 1,
-    marginTop: 8,
-    padding: 22,
+    padding: 18,
   },
   emptyTitle: {
     color: '#203D30',
