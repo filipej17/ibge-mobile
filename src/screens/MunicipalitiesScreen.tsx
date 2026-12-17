@@ -5,9 +5,11 @@ import {
   ActivityIndicator,
   Platform,
   Pressable,
+  ScrollView,
   SafeAreaView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { saveLocation } from '../services/backend';
@@ -33,6 +35,12 @@ function normalizeName(value: string): string {
 export function MunicipalitiesScreen({ navigation }: Props) {
   const [states, setStates] = useState<State[]>([]);
   const [loadingStates, setLoadingStates] = useState(true);
+  const [webState, setWebState] = useState<State | null>(null);
+  const [webMunicipality, setWebMunicipality] = useState<Municipality | null>(null);
+  const [stateSearch, setStateSearch] = useState('');
+  const [municipalitySearch, setMunicipalitySearch] = useState('');
+  const [webMunicipalities, setWebMunicipalities] = useState<Municipality[]>([]);
+  const [loadingWebMunicipalities, setLoadingWebMunicipalities] = useState(false);
   const [currentLocation, setCurrentLocation] =
     useState<Location.LocationObject | null>(null);
   const [identifiedPlace, setIdentifiedPlace] = useState<IdentifiedPlace | null>(null);
@@ -43,6 +51,7 @@ export function MunicipalitiesScreen({ navigation }: Props) {
   const [message, setMessage] = useState<string | null>(null);
   const locationSubscription = useRef<Location.LocationSubscription | null>(null);
   const municipalitiesByState = useRef(new Map<string, Municipality[]>());
+  const municipalityRequest = useRef(0);
   const trackingSession = useRef(0);
   const geocodingSession = useRef<number | null>(null);
   const screenIsMounted = useRef(true);
@@ -54,6 +63,7 @@ export function MunicipalitiesScreen({ navigation }: Props) {
       trackingSession.current += 1;
       locationSubscription.current?.remove();
       locationSubscription.current = null;
+      municipalityRequest.current += 1;
       geocodingSession.current = null;
     };
   }, []);
@@ -79,6 +89,46 @@ export function MunicipalitiesScreen({ navigation }: Props) {
       active = false;
     };
   }, []);
+
+  function selectWebState(state: State | null) {
+    const requestId = municipalityRequest.current + 1;
+    municipalityRequest.current = requestId;
+    setWebState(state);
+    setWebMunicipality(null);
+    setWebMunicipalities([]);
+    setMunicipalitySearch('');
+    setLoadingWebMunicipalities(false);
+    setMessage(null);
+
+    if (!state) return;
+
+    const cachedMunicipalities = municipalitiesByState.current.get(state.sigla);
+    if (cachedMunicipalities) {
+      setWebMunicipalities(cachedMunicipalities);
+      return;
+    }
+
+    setLoadingWebMunicipalities(true);
+    void getMunicipalities(state.sigla)
+      .then((result) => {
+        municipalitiesByState.current.set(state.sigla, result);
+        if (requestId === municipalityRequest.current) setWebMunicipalities(result);
+      })
+      .catch((error: unknown) => {
+        if (requestId === municipalityRequest.current) {
+          setMessage(
+            error instanceof Error
+              ? error.message
+              : 'Não foi possível carregar os municípios do IBGE.',
+          );
+        }
+      })
+      .finally(() => {
+        if (requestId === municipalityRequest.current) {
+          setLoadingWebMunicipalities(false);
+        }
+      });
+  }
 
   async function identifyMunicipality(
     location: Location.LocationObject,
@@ -220,17 +270,22 @@ export function MunicipalitiesScreen({ navigation }: Props) {
   }
 
   async function handleSave() {
-    if (!tracking || !currentLocation || !identifiedPlace || saving || identifying) return;
+    const municipality = Platform.OS === 'web'
+      ? webMunicipality
+      : identifiedPlace?.municipality;
+    const state = Platform.OS === 'web' ? webState : identifiedPlace?.state;
+    const location = Platform.OS === 'web' ? currentLocation : identifiedPlace?.location;
+    if (!tracking || !location || !municipality || !state || saving || identifying) return;
     setSaving(true);
     setMessage(null);
 
     try {
       const record: Omit<LocationRecord, 'id' | 'createdAt'> = {
-        latitude: identifiedPlace.location.coords.latitude,
-        longitude: identifiedPlace.location.coords.longitude,
-        municipalityId: identifiedPlace.municipality.id,
-        municipalityName: identifiedPlace.municipality.nome,
-        stateUf: identifiedPlace.state.sigla,
+        latitude: location.coords.latitude,
+        longitude: location.coords.longitude,
+        municipalityId: municipality.id,
+        municipalityName: municipality.nome,
+        stateUf: state.sigla,
       };
       await saveLocation(record);
       setMessage('Município e localização salvos no histórico.');
@@ -241,7 +296,25 @@ export function MunicipalitiesScreen({ navigation }: Props) {
     }
   }
 
-  const webUnsupported = Platform.OS === 'web';
+  const isWeb = Platform.OS === 'web';
+  const displayedPlace = isWeb
+    ? webState && webMunicipality
+      ? { state: webState, municipality: webMunicipality }
+      : null
+    : identifiedPlace;
+  const canSave = Boolean(
+    tracking &&
+      currentLocation &&
+      (isWeb ? webState && webMunicipality : identifiedPlace) &&
+      !identifying &&
+      !saving,
+  );
+  const filteredStates = states.filter((state) =>
+    normalizeName(`${state.nome} ${state.sigla}`).includes(normalizeName(stateSearch)),
+  );
+  const filteredMunicipalities = webMunicipalities.filter((municipality) =>
+    normalizeName(municipality.nome).includes(normalizeName(municipalitySearch)),
+  );
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -263,19 +336,23 @@ export function MunicipalitiesScreen({ navigation }: Props) {
 
         <Text style={styles.sectionLabel}>Município onde você está</Text>
         <View style={styles.placeCard}>
-          {identifiedPlace ? (
+          {displayedPlace ? (
             <>
               <Text style={styles.municipalityName}>
-                {identifiedPlace.municipality.nome}
+                {displayedPlace.municipality.nome}
               </Text>
               <Text style={styles.municipalityDetails}>
-                {identifiedPlace.state.sigla} · Código IBGE {identifiedPlace.municipality.id}
+                {displayedPlace.state.sigla} · Código IBGE {displayedPlace.municipality.id}
               </Text>
             </>
           ) : (
             <Text style={styles.status}>
-              {webUnsupported
-                ? 'A identificação automática funciona no app Android ou iOS.'
+              {isWeb
+                ? tracking && currentLocation
+                  ? 'Localização recebida. Escolha o estado e o município.'
+                  : tracking
+                    ? 'Aguardando localização...'
+                    : 'Inicie o rastreamento e escolha seu município.'
                 : identifying
                   ? 'Identificando município...'
                   : tracking && currentLocation
@@ -287,12 +364,12 @@ export function MunicipalitiesScreen({ navigation }: Props) {
           )}
         </View>
 
-        {webUnsupported && (
+        {isWeb && (
           <Text style={styles.notice}>
-            A geocodificação reversa do Expo não está disponível na web.
+            Na web, a localização é obtida pelo navegador e o município é escolhido manualmente.
           </Text>
         )}
-        {loadingStates && <ActivityIndicator color="#145B45" style={styles.loader} />}
+        {loadingStates && <ActivityIndicator color="#1D4ED8" style={styles.loader} />}
         {message && (
           <Text accessibilityLiveRegion="polite" style={styles.message}>
             {message}
@@ -301,12 +378,12 @@ export function MunicipalitiesScreen({ navigation }: Props) {
 
         <Pressable
           accessibilityRole="button"
-          disabled={webUnsupported || loadingStates || states.length === 0 || startingTracking}
+          disabled={loadingStates || states.length === 0 || startingTracking}
           onPress={tracking ? stopTracking : () => void startTracking()}
           style={[
             styles.trackingButton,
             tracking && styles.stopTrackingButton,
-            (webUnsupported || loadingStates || states.length === 0 || startingTracking) &&
+            (loadingStates || states.length === 0 || startingTracking) &&
               styles.disabledButton,
           ]}
         >
@@ -319,15 +396,101 @@ export function MunicipalitiesScreen({ navigation }: Props) {
           )}
         </Pressable>
 
+        {isWeb && (
+          <View style={styles.webPicker}>
+            <Text style={styles.pickerLabel}>Estado</Text>
+            <TextInput
+              accessibilityLabel="Buscar estado"
+              onChangeText={(value) => {
+                setStateSearch(value);
+                selectWebState(null);
+              }}
+              placeholder="Digite o nome ou a sigla"
+              style={styles.pickerInput}
+              value={stateSearch}
+            />
+            {stateSearch.length > 0 && !webState && (
+              <View style={styles.suggestions}>
+                <ScrollView keyboardShouldPersistTaps="handled">
+                  {filteredStates.slice(0, 8).map((state) => (
+                    <Pressable
+                      accessibilityRole="button"
+                      key={state.id}
+                      onPress={() => {
+                        selectWebState(state);
+                        setStateSearch(`${state.nome} (${state.sigla})`);
+                      }}
+                      style={styles.suggestion}
+                    >
+                      <Text style={styles.suggestionText}>
+                        {state.nome} ({state.sigla})
+                      </Text>
+                    </Pressable>
+                  ))}
+                  {filteredStates.length === 0 && (
+                    <Text style={styles.emptySuggestion}>Nenhum estado encontrado.</Text>
+                  )}
+                </ScrollView>
+              </View>
+            )}
+
+            {webState && (
+              <>
+                <Text style={styles.pickerLabel}>Município</Text>
+                <TextInput
+                  accessibilityLabel="Buscar município"
+                  editable={!loadingWebMunicipalities}
+                  onChangeText={(value) => {
+                    setMunicipalitySearch(value);
+                    setWebMunicipality(null);
+                  }}
+                  placeholder={
+                    loadingWebMunicipalities
+                      ? 'Carregando municípios...'
+                      : 'Digite o nome do município'
+                  }
+                  style={styles.pickerInput}
+                  value={municipalitySearch}
+                />
+                {municipalitySearch.length > 0 && !webMunicipality && (
+                  <View style={styles.suggestions}>
+                    <ScrollView keyboardShouldPersistTaps="handled">
+                      {filteredMunicipalities.slice(0, 8).map((municipality) => (
+                        <Pressable
+                          accessibilityRole="button"
+                          key={municipality.id}
+                          onPress={() => {
+                            setWebMunicipality(municipality);
+                            setMunicipalitySearch(municipality.nome);
+                            setMessage(null);
+                          }}
+                          style={styles.suggestion}
+                        >
+                          <Text style={styles.suggestionText}>{municipality.nome}</Text>
+                        </Pressable>
+                      ))}
+                      {filteredMunicipalities.length === 0 &&
+                        !loadingWebMunicipalities && (
+                          <Text style={styles.emptySuggestion}>
+                            Nenhum município encontrado.
+                          </Text>
+                        )}
+                    </ScrollView>
+                  </View>
+                )}
+              </>
+            )}
+          </View>
+        )}
+
         <View style={styles.spacer} />
         <Pressable
           accessibilityRole="button"
-          disabled={!tracking || !currentLocation || !identifiedPlace || identifying || saving}
+          disabled={!canSave}
           onPress={handleSave}
           style={[
             styles.saveButton,
-            (!tracking || !currentLocation || !identifiedPlace || identifying || saving) &&
-              styles.disabledButton,
+            !canSave && styles.disabledButton,
           ]}
         >
           {saving ? (
@@ -337,7 +500,7 @@ export function MunicipalitiesScreen({ navigation }: Props) {
           )}
         </Pressable>
         <Text style={styles.footer}>
-          O app identifica o município pelo GPS; as coordenadas só são enviadas ao salvar.
+          A posição é obtida pelo dispositivo; as coordenadas só são enviadas ao salvar.
         </Text>
       </View>
     </SafeAreaView>
@@ -346,7 +509,7 @@ export function MunicipalitiesScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   safeArea: {
-    backgroundColor: '#F6F7F2',
+    backgroundColor: '#F6F9FF',
     flex: 1,
   },
   container: {
@@ -360,30 +523,30 @@ const styles = StyleSheet.create({
     marginBottom: 24,
   },
   title: {
-    color: '#173C30',
+    color: '#173B67',
     fontSize: 28,
     fontWeight: '800',
   },
   historyButton: {
-    backgroundColor: '#E5ECE6',
+    backgroundColor: '#EAF2FF',
     borderRadius: 12,
     paddingHorizontal: 15,
     paddingVertical: 10,
   },
   historyButtonText: {
-    color: '#145B45',
+    color: '#1D4ED8',
     fontSize: 13,
     fontWeight: '700',
   },
   sectionLabel: {
-    color: '#50665A',
+    color: '#52677E',
     fontSize: 14,
     fontWeight: '700',
     marginBottom: 8,
   },
   placeCard: {
     backgroundColor: '#FFFFFF',
-    borderColor: '#E0E7E1',
+    borderColor: '#DCE6F0',
     borderRadius: 12,
     borderWidth: 1,
     minHeight: 88,
@@ -391,24 +554,64 @@ const styles = StyleSheet.create({
     padding: 16,
   },
   municipalityName: {
-    color: '#203D30',
+    color: '#233B5D',
     fontSize: 20,
     fontWeight: '700',
   },
   municipalityDetails: {
-    color: '#65796D',
+    color: '#687D91',
     fontSize: 13,
     marginTop: 6,
   },
   status: {
-    color: '#65796D',
+    color: '#687D91',
     fontSize: 14,
   },
   notice: {
-    color: '#8B3A2D',
+    color: '#52677E',
     fontSize: 12,
     lineHeight: 18,
     marginTop: 10,
+  },
+  webPicker: {
+    marginTop: 16,
+  },
+  pickerLabel: {
+    color: '#52677E',
+    fontSize: 13,
+    fontWeight: '700',
+    marginBottom: 6,
+  },
+  pickerInput: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#D7E2EE',
+    borderRadius: 10,
+    borderWidth: 1,
+    color: '#233B5D',
+    minHeight: 44,
+    paddingHorizontal: 12,
+  },
+  suggestions: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#D7E2EE',
+    borderRadius: 10,
+    borderWidth: 1,
+    marginTop: 4,
+    maxHeight: 160,
+  },
+  suggestion: {
+    minHeight: 40,
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  suggestionText: {
+    color: '#233B5D',
+    fontSize: 13,
+  },
+  emptySuggestion: {
+    color: '#687D91',
+    fontSize: 13,
+    padding: 12,
   },
   loader: {
     margin: 16,
@@ -421,7 +624,7 @@ const styles = StyleSheet.create({
   },
   trackingButton: {
     alignItems: 'center',
-    backgroundColor: '#145B45',
+    backgroundColor: '#1D4ED8',
     borderRadius: 12,
     justifyContent: 'center',
     minHeight: 48,
@@ -432,13 +635,13 @@ const styles = StyleSheet.create({
   },
   saveButton: {
     alignItems: 'center',
-    backgroundColor: '#E96F3A',
+    backgroundColor: '#1D4ED8',
     borderRadius: 12,
     justifyContent: 'center',
     minHeight: 48,
   },
   disabledButton: {
-    backgroundColor: '#9EAAA1',
+    backgroundColor: '#A9B7C6',
   },
   buttonText: {
     color: '#FFFFFF',
@@ -449,7 +652,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   footer: {
-    color: '#7A8A80',
+    color: '#718398',
     fontSize: 10,
     paddingVertical: 8,
     textAlign: 'center',

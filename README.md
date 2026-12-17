@@ -33,19 +33,19 @@ Requisitos: Node.js 22 ou superior, npm e Expo Go em um dispositivo Android/iOS 
    npx expo start
    ```
 
-4. Abra o app pelo QR code no Expo Go ou pressione `a`/`i` para iniciar um emulador.
+4. Abra o app pelo QR code no Expo Go ou pressione `a`/`i` para iniciar um emulador. Na web, pressione `w` ou execute `npm run web`.
 
 O dispositivo e o computador devem estar na mesma rede quando o app usar o IP local. Se alterar `.env`, reinicie o Expo com `npx expo start --clear`.
 
 ## Fluxo
 
 1. Toque em **Iniciar rastreamento** e permita o acesso à localização.
-2. O app usa a geocodificação reversa do dispositivo para identificar o município e consulta os dados correspondentes na API do IBGE.
+2. No Android/iOS, o app usa a geocodificação reversa do dispositivo para identificar o município. Na web, permita o acesso à localização e escolha manualmente o estado e o município, consultados na API do IBGE.
 3. O município identificado, a UF e o código IBGE aparecem na tela. As coordenadas não são exibidas.
 4. Toque em **Salvar no histórico** para persistir o município identificado junto com a posição usada para identificá-lo.
 5. **Histórico** lista os registros recuperados pela rota GET do backend.
 
-O rastreamento começa somente após ação explícita, funciona em primeiro plano e é interrompido ao abrir o histórico ou sair da tela. A identificação automática usa a geocodificação reversa nativa do Expo e está disponível no Android/iOS; esse serviço não é suportado pela implementação web do Expo. As coordenadas são enviadas ao backend somente ao salvar e não aparecem no histórico. Mantenha o backend em ambiente confiável e não publique dados reais de localização.
+O rastreamento começa somente após ação explícita, funciona em primeiro plano e é interrompido ao abrir o histórico ou sair da tela. A identificação automática usa a geocodificação reversa nativa do Expo no Android/iOS; na web, o município é selecionado manualmente porque a implementação web do Expo não oferece geocodificação reversa. As coordenadas são enviadas ao backend somente ao salvar e não aparecem no histórico. Mantenha o backend em ambiente confiável e não publique dados reais de localização.
 
 ## Estrutura
 

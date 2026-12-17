@@ -50,7 +50,7 @@ export function HistoryScreen({ navigation }: Props) {
         </Text>
 
         {loading ? (
-          <ActivityIndicator color="#145B45" style={styles.loader} />
+          <ActivityIndicator color="#1D4ED8" style={styles.loader} />
         ) : error ? (
           <View style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>Não foi possível carregar</Text>
@@ -94,7 +94,7 @@ export function HistoryScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   safeArea: {
-    backgroundColor: '#F6F7F2',
+    backgroundColor: '#F6F9FF',
     flex: 1,
   },
   container: {
@@ -102,18 +102,18 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   back: {
-    color: '#145B45',
+    color: '#1D4ED8',
     fontSize: 15,
     fontWeight: '700',
     marginBottom: 16,
   },
   title: {
-    color: '#173C30',
+    color: '#173B67',
     fontSize: 26,
     fontWeight: '800',
   },
   subtitle: {
-    color: '#65796D',
+    color: '#687D91',
     fontSize: 13,
     lineHeight: 19,
     marginBottom: 16,
@@ -127,7 +127,7 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: '#FFFFFF',
-    borderColor: '#E4EAE4',
+    borderColor: '#DCE6F0',
     borderRadius: 12,
     borderWidth: 1,
     marginBottom: 8,
@@ -139,14 +139,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   municipality: {
-    color: '#203D30',
+    color: '#233B5D',
     fontSize: 15,
     fontWeight: '700',
   },
   uf: {
-    backgroundColor: '#E7F0E9',
+    backgroundColor: '#EAF2FF',
     borderRadius: 12,
-    color: '#145B45',
+    color: '#1D4ED8',
     fontSize: 11,
     fontWeight: '800',
     overflow: 'hidden',
@@ -154,38 +154,38 @@ const styles = StyleSheet.create({
     paddingVertical: 5,
   },
   code: {
-    color: '#74857A',
+    color: '#73859A',
     fontSize: 11,
     marginTop: 7,
   },
   date: {
-    color: '#86948B',
+    color: '#8A99AA',
     fontSize: 11,
     marginTop: 5,
   },
   emptyCard: {
     alignItems: 'center',
     backgroundColor: '#FFFFFF',
-    borderColor: '#E4EAE4',
+    borderColor: '#DCE6F0',
     borderRadius: 12,
     borderWidth: 1,
     padding: 18,
   },
   emptyTitle: {
-    color: '#203D30',
+    color: '#233B5D',
     fontSize: 16,
     fontWeight: '700',
     textAlign: 'center',
   },
   emptyText: {
-    color: '#718177',
+    color: '#687D91',
     fontSize: 13,
     lineHeight: 19,
     marginTop: 8,
     textAlign: 'center',
   },
   retry: {
-    backgroundColor: '#145B45',
+    backgroundColor: '#1D4ED8',
     borderRadius: 10,
     marginTop: 16,
     paddingHorizontal: 16,
